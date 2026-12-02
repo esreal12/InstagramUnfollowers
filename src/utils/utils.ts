@@ -4,6 +4,9 @@ import { ScanningTab } from "../model/scanning-tab";
 import { ScanningFilter } from "../model/scanning-filter";
 import { UnfollowLogEntry } from "../model/unfollow-log-entry";
 import { UnfollowFilter } from "../model/unfollow-filter";
+import { AudienceData } from "../model/audience";
+import { isAudienceTab } from "../model/scanning-tab";
+import { matchesAnyKeyword, parseKeywords } from "./audience";
 
 export async function copyListToClipboard(nonFollowersList: readonly UserNode[], alertMessage: string = 'List copied to clipboard!'): Promise<void> {
   const sortedList = [...nonFollowersList].sort((a, b) => (a.username > b.username ? 1 : -1));
@@ -91,24 +94,27 @@ export function getUsersForDisplay(
   currentTab: ScanningTab,
   searchTerm: string,
   filter: ScanningFilter,
+  audience?: AudienceData,
 ): readonly UserNode[] {
   const users: UserNode[] = [];
   const whitelistedIds = new Set(whitelistedResults.map(user => user.id));
-  for (const result of results) {
-    const isWhitelisted = whitelistedIds.has(result.id);
-    switch (currentTab) {
-      case "non_whitelisted":
-        if (isWhitelisted) {
-          continue;
-        }
-        break;
-      case "whitelisted":
-        if (!isWhitelisted) {
-          continue;
-        }
-        break;
-      default:
-        assertUnreachable(currentTab);
+  const audienceTab = isAudienceTab(currentTab);
+  const source = audienceTab ? (audience ? audience[currentTab] : []) : results;
+  const keywords = parseKeywords(filter.keywords);
+  for (const result of source) {
+    if (!audienceTab) {
+      const isWhitelisted = whitelistedIds.has(result.id);
+      if (currentTab === "non_whitelisted" && isWhitelisted) {
+        continue;
+      }
+      if (currentTab === "whitelisted" && !isWhitelisted) {
+        continue;
+      }
+      // Scans only keep accounts that don't follow back; this also hides
+      // mutuals stored by older cached scans.
+      if (result.follows_viewer) {
+        continue;
+      }
     }
     if (!filter.showPrivate && result.is_private) {
       continue;
@@ -116,13 +122,14 @@ export function getUsersForDisplay(
     if (!filter.showVerified && result.is_verified) {
       continue;
     }
-    // Scans only keep accounts that don't follow back; this also hides
-    // mutuals stored by older cached scans.
-    if (result.follows_viewer) {
-      continue;
-    }
     if (!filter.showWithOutProfilePicture && isWithoutProfilePicture(result)) {
       continue;
+    }
+    if (keywords.length > 0) {
+      const matches = matchesAnyKeyword(result, keywords);
+      if ((filter.keywordMode ?? "include") === "include" ? !matches : matches) {
+        continue;
+      }
     }
     const userMatchesSearchTerm =
       result.username.toLowerCase().includes(searchTerm.toLowerCase()) ||

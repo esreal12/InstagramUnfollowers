@@ -138,3 +138,72 @@
   }
 }
 
+
+// Fork additions (esreal12): keywords filter & audience tabs
+.iu .app-sidebar {
+  .sidebar-keywords,
+  .audience-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0.5rem 0;
+    font-size: 0.8rem;
+
+    p {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: var(--muted, rgba(255, 255, 255, 0.4));
+    }
+  }
+
+  .keyword-input {
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: transparent;
+    color: inherit;
+    font-size: 0.8rem;
+    box-sizing: border-box;
+  }
+
+  .keyword-mode {
+    display: flex;
+    gap: 0.4rem;
+
+    .badge {
+      flex: 1;
+      font-size: 0.8rem;
+      padding: 0.35rem 0.5rem;
+    }
+  }
+
+  .audience-note {
+    font-size: 0.72rem;
+    opacity: 0.75;
+  }
+
+  .audience-panel button {
+    font-size: 0.78rem;
+  }
+}
+
+.iu .audience-badge {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  opacity: 0.85;
+}
+
+// Five tabs need a smaller font than the original two.
+.iu .tabs-container {
+  flex-wrap: wrap;
+
+  .tab {
+    font-size: 1rem !important;
+  }
+}

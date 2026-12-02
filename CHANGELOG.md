@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [esreal fork] - 2026-12-02
+
+Based on upstream master (Instagram web client fixes). Fork additions:
+
+### Added
+- **Audience tabs** after a complete scan: "Fans" (follow you, you don't follow back), "Unfollowed you" (since the previous scan, marking those you still follow) and "New". Uses the followers the scan already loads, so no extra requests.
+- **Followers history** per account saved in localStorage, exportable as CSV.
+- **Keyword filter**: comma separated keywords (e.g. `dj, records, techno`) to show or hide matching accounts.
+- **Daily unfollow limit**: rolling 24h cap (default 50), configurable in Settings, shared across sessions.
+
 ## [1.2.0] - 2026-04-04
 
 ### Added

@@ -1,4 +1,6 @@
 import React from "react";
+import { DEFAULT_DAILY_UNFOLLOW_LIMIT } from "../constants/constants";
+import { loadTimings } from "../utils/whitelist-manager";
 import { getUnfollowLogForDisplay } from "../utils/utils";
 import { State } from "../model/state";
 import { Language, t } from "../utils/i18n";
@@ -52,7 +54,9 @@ export const Unfollowing = (
       <article className="unfollow-log-container">
         {state.aborted && (
           <div className="fs-large p-medium clr-red" role="alert">
-            {t(lang, state.aborted === "sessionMissing" ? "sessionTokenMissing" : "actionBlockedWarning")}
+            {state.aborted === "dailyLimit"
+              ? t(lang, "dailyLimitReached", loadTimings()?.dailyUnfollowLimit ?? DEFAULT_DAILY_UNFOLLOW_LIMIT)
+              : t(lang, state.aborted === "sessionMissing" ? "sessionTokenMissing" : "actionBlockedWarning")}
           </div>
         )}
         {state.unfollowLog.length === state.selectedResults.length && (

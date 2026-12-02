@@ -41,12 +41,23 @@ import {
 } from "./utils/utils";
 import { NotSearching } from "./components/NotSearching";
 import { State } from "./model/state";
+import { AudienceData } from "./model/audience";
 import { Searching } from "./components/Searching";
 import { Toolbar } from "./components/Toolbar";
 import { Unfollowing } from "./components/Unfollowing";
 import { Timings } from "./model/timings";
 import { getBlockedUntil, loadCachedScanResults, loadTimings, loadWhitelist, saveCachedScanResults, saveTimings, saveWhitelist, setBlockedUntil } from "./utils/whitelist-manager";
 import { getInitialLanguage, Language, saveLanguage, t } from "./utils/i18n";
+import {
+  computeAudience,
+  getUnfollowsInLast24h,
+  loadFollowersSnapshot,
+  loadHistory,
+  registerUnfollow,
+  saveFollowersSnapshot,
+  saveHistory,
+} from "./utils/audience";
+import { DEFAULT_DAILY_UNFOLLOW_LIMIT } from "./constants/constants";
 
 const LOCAL_PREVIEW_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 const isLocalPreview = LOCAL_PREVIEW_HOSTS.has(location.hostname);
@@ -136,6 +147,7 @@ function App() {
       timeBetweenUnfollows: storedTimings?.timeBetweenUnfollows ?? DEFAULT_TIME_BETWEEN_UNFOLLOWS,
       timeToWaitAfterFiveUnfollows: storedTimings?.timeToWaitAfterFiveUnfollows ?? DEFAULT_TIME_TO_WAIT_AFTER_FIVE_UNFOLLOWS,
       usersPerSearchCycle: storedTimings?.usersPerSearchCycle ?? DEFAULT_USERS_PER_SEARCH_CYCLE,
+      dailyUnfollowLimit: storedTimings?.dailyUnfollowLimit ?? DEFAULT_DAILY_UNFOLLOW_LIMIT,
     };
   });
 
@@ -344,7 +356,7 @@ function App() {
       state.whitelistedResults,
       state.currentTab,
       state.searchTerm,
-      state.filter,
+      state.filter, state.audience,
     );
     if (e.currentTarget.checked) {
       const currentIds = new Set(state.selectedResults.map(u => u.id));
@@ -373,7 +385,7 @@ function App() {
         state.whitelistedResults,
         state.currentTab,
         state.searchTerm,
-        state.filter,
+        state.filter, state.audience,
       ),
       state.page,
     );
@@ -589,10 +601,13 @@ function App() {
       // We dual-index by ID and normalized lowercase username to guarantee zero false positives.
       const followerIndex = createFollowerIndex();
       let followersCount = 0;
+      // Fork: keep the followers themselves (not just the index) to build the audience tabs.
+      const allFollowers: RawFriendshipUser[] = [];
 
       const indexFollowersPage = async (pageUsers: readonly RawFriendshipUser[]): Promise<boolean> => {
         for (const user of pageUsers) {
           addFollowerToIndex(followerIndex, user);
+          allFollowers.push(user);
           followersCount++;
         }
 
@@ -650,11 +665,13 @@ function App() {
       const nonFollowers: UserNode[] = [];
       const seenNonFollowerIds = new Set<string>();
       let checkedCount = 0;
+      const followingIndex = createFollowerIndex();
 
       const checkFollowingPage = async (pageUsers: readonly RawFriendshipUser[]): Promise<boolean> => {
         const nonFollowersBatch: UserNode[] = [];
 
         for (const user of pageUsers) {
+          addFollowerToIndex(followingIndex, user);
           const followsViewer = isUserInFollowerIndex(followerIndex, user);
           if (!followsViewer) {
             nonFollowersBatch.push(rawFriendshipUserToUserNode(user, false));
@@ -710,6 +727,29 @@ function App() {
         setCachedScan({ results: nonFollowers, timestamp: Date.now() });
       }
 
+      // Fork: fans / unfollowed you / new followers. Only from complete scans,
+      // otherwise a partial list would report false unfollows.
+      let audience: AudienceData | undefined;
+      if (scanIsComplete) {
+        const seenFollowerIds = new Set<string>();
+        const followers = deduplicateUsersById(
+          allFollowers.map(user => rawFriendshipUserToUserNode(user, true)),
+          seenFollowerIds,
+        );
+        const rawById = new Map(allFollowers.map(user => [String(user.pk_id ?? user.pk), user]));
+        const isFollowedByViewer = (user: { readonly id: string; readonly username: string }): boolean => {
+          const raw = rawById.get(user.id);
+          if (raw !== undefined) {
+            return isUserInFollowerIndex(followingIndex, raw);
+          }
+          return followingIndex.ids.has(user.id) || followingIndex.usernames.has(user.username.toLowerCase());
+        };
+        const accountId = viewerId;
+        audience = computeAudience(followers, isFollowedByViewer, loadFollowersSnapshot(accountId), loadHistory(accountId));
+        saveFollowersSnapshot(accountId, followers);
+        saveHistory(accountId, audience.history);
+      }
+
       setState(prevState => {
         if (prevState.status !== "scanning") {
           return prevState;
@@ -721,14 +761,17 @@ function App() {
           isScanningActive: false,
           results: nonFollowers,
           totalScanned: checkedCount,
+          audience,
         };
       });
 
       setToast({
         show: true,
-        text: scanIsComplete
-          ? t(langRef.current, "scanCompleted")
-          : t(langRef.current, "partialScanInterrupted", checkedCount),
+        text: !scanIsComplete
+          ? t(langRef.current, "partialScanInterrupted", checkedCount)
+          : audience !== undefined && audience.previousSnapshotAt !== null
+            ? `${t(langRef.current, "scanCompleted")} ${t(langRef.current, "audienceUpdated", audience.lost.length, audience.gained.length)}`
+            : t(langRef.current, "scanCompleted"),
       });
     };
     scan().catch(error => {
@@ -779,8 +822,15 @@ function App() {
         return;
       }
 
+      const dailyLimit = timingsRef.current.dailyUnfollowLimit ?? DEFAULT_DAILY_UNFOLLOW_LIMIT;
       let counter = 0;
       for (const user of state.selectedResults) {
+        // Fork: rolling 24h limit shared across sessions.
+        if (getUnfollowsInLast24h() >= dailyLimit) {
+          setToast({ show: true, text: t(langRef.current, "dailyLimitReached", dailyLimit) });
+          setState(prevState => (prevState.status === "unfollowing" ? { ...prevState, aborted: "dailyLimit" } : prevState));
+          break;
+        }
         counter += 1;
         // Fix: Changed from Math.floor to Math.round to ensure progress reaches 100%
         // Math.floor would leave progress at 99% when near completion
@@ -788,6 +838,9 @@ function App() {
         try {
           const result = await unfollowUser(user, csrftoken);
           const success = result.outcome === "unfollowed";
+          if (success) {
+            registerUnfollow();
+          }
           const isActionBlocked = result.outcome === "blocked";
           if (!success) {
             console.warn(`Unfollow for ${user.username} not confirmed: ${result.detail}`);

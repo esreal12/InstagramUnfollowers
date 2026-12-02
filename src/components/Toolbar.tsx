@@ -7,6 +7,7 @@ import { Timings } from "../model/timings";
 import { Logo } from "./icons/Logo";
 import { UserNode } from "../model/user";
 import { Language, t } from "../utils/i18n";
+import { isAudienceTab } from "../model/scanning-tab";
 
 interface ToolBarProps {
   isActiveProcess: boolean;
@@ -98,7 +99,7 @@ export const Toolbar = ({
                       state.whitelistedResults,
                       state.currentTab,
                       state.searchTerm,
-                      state.filter,
+                      state.filter, state.audience,
                     ),
                     t(lang, "copiedToClipboard")
                   );
@@ -118,7 +119,7 @@ export const Toolbar = ({
             title={t(lang, "exportJson")}
             onClick={() => {
               if (state.status === "scanning") {
-                exportToJSON(getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter));
+                exportToJSON(getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter, state.audience));
               }
             }}
             disabled={state.status !== "scanning"}
@@ -130,7 +131,7 @@ export const Toolbar = ({
             title={t(lang, "exportCsv")}
             onClick={() => {
               if (state.status === "scanning") {
-                exportToCSV(getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter));
+                exportToCSV(getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter, state.audience));
               }
             }}
             disabled={state.status !== "scanning"}
@@ -181,7 +182,7 @@ export const Toolbar = ({
               }
             }}
           />
-          {state.status === "scanning" && (
+          {state.status === "scanning" && !isAudienceTab(state.currentTab) && (
             <label className="select-toggle">
               <input
                 title={t(lang, "selectPage")}
@@ -190,7 +191,7 @@ export const Toolbar = ({
                 disabled={Boolean(state.isScanningActive)}
                 checked={
                   (() => {
-                    const displayed = getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter);
+                    const displayed = getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter, state.audience);
                     const pageUsers = getCurrentPageUnfollowers(displayed, state.page);
                     return pageUsers.length > 0 && pageUsers.every(u => state.selectedResults.some(s => s.id === u.id));
                   })()
@@ -201,7 +202,7 @@ export const Toolbar = ({
               {t(lang, "selectPage")}
             </label>
           )}
-          {state.status === "scanning" && (
+          {state.status === "scanning" && !isAudienceTab(state.currentTab) && (
             <label className="select-toggle">
               <input
                 title={t(lang, "selectAll")}
@@ -215,7 +216,7 @@ export const Toolbar = ({
                       state.whitelistedResults,
                       state.currentTab,
                       state.searchTerm,
-                      state.filter,
+                      state.filter, state.audience,
                     );
                     return displayed.length > 0 && displayed.every(u => state.selectedResults.some(s => s.id === u.id));
                   })()

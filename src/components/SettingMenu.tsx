@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { DEFAULT_DAILY_UNFOLLOW_LIMIT } from "../constants/constants";
+import { getUnfollowsInLast24h } from "../utils/audience";
 import { Timings } from "../model/timings";
 import { UserNode } from "../model/user";
 import { WhitelistManager } from "./WhitelistManager";
@@ -29,6 +31,8 @@ export const SettingMenu = ({
   const [timeBetweenUnfollows, setTimeBetweenUnfollows] = useState(currentTimings.timeBetweenUnfollows);
   const [timeToWaitAfterFiveUnfollows, setTimeToWaitAfterFiveUnfollows] = useState(currentTimings.timeToWaitAfterFiveUnfollows);
   const [usersPerSearchCycle, setUsersPerSearchCycle] = useState(currentTimings.usersPerSearchCycle ?? DEFAULT_USERS_PER_SEARCH_CYCLE);
+  const [dailyUnfollowLimit, setDailyUnfollowLimit] = useState(currentTimings.dailyUnfollowLimit ?? DEFAULT_DAILY_UNFOLLOW_LIMIT);
+  const unfollowsInLast24h = getUnfollowsInLast24h();
 
   const handleSave = (event: any) => {
     event.preventDefault();
@@ -38,6 +42,7 @@ export const SettingMenu = ({
       timeBetweenUnfollows,
       timeToWaitAfterFiveUnfollows,
       usersPerSearchCycle,
+      dailyUnfollowLimit: Math.max(1, dailyUnfollowLimit),
     });
     setSettingState(false);
   };
@@ -145,6 +150,20 @@ export const SettingMenu = ({
                   onChange={(e) => handleInputChange(e, setUsersPerSearchCycle)}
                 />
                 <label className="margin-between-input-and-label">(users)</label>
+              </div>
+
+              <div className="row">
+                <label className="minimun-width">{t(lang, "dailyUnfollowLimit")}</label>
+                <input
+                  type="number"
+                  id="dailyUnfollowLimit"
+                  name="dailyUnfollowLimit"
+                  min={1}
+                  max={500}
+                  value={dailyUnfollowLimit}
+                  onChange={(e) => handleInputChange(e, setDailyUnfollowLimit)}
+                />
+                <label className="margin-between-input-and-label">{t(lang, "dailyUnfollowsUsed", unfollowsInLast24h)}</label>
               </div>
 
               <div className="warning-container">

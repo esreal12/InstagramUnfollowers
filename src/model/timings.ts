@@ -4,4 +4,5 @@ export interface Timings {
   timeBetweenUnfollows: number;
   timeToWaitAfterFiveUnfollows: number;
   usersPerSearchCycle?: number;
+  dailyUnfollowLimit?: number;
 }

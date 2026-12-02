@@ -73,3 +73,10 @@ export const MIN_SCAN_DELAY = 3000;
 export const MIN_SCAN_LONG_PAUSE = 15000;
 export const MIN_TIME_BETWEEN_CANCELS = 3000;
 export const MIN_BURST_PAUSE = 30000;
+
+// Fork additions (esreal12): audience history and daily unfollow limit
+export const DAILY_UNFOLLOW_STORAGE_KEY = "iu_daily-unfollows";
+export const DEFAULT_DAILY_UNFOLLOW_LIMIT = 50;
+export const FOLLOWERS_SNAPSHOT_STORAGE_KEY_PREFIX = "iu_followers-snapshot_";
+export const FOLLOWERS_HISTORY_STORAGE_KEY_PREFIX = "iu_followers-history_";
+export const MAX_HISTORY_EVENTS = 2000;
