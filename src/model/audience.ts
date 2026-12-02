@@ -1,4 +1,4 @@
-import { UserNode } from './user';
+import { UserNode } from "./user";
 
 /** Minimal user data kept in localStorage snapshots. */
 export interface SnapshotUser {
@@ -11,38 +11,25 @@ export interface SnapshotUser {
 }
 
 export interface FollowersSnapshot {
-  readonly takenAt: string;
+  readonly takenAt: number;
   readonly users: readonly SnapshotUser[];
 }
 
 export interface HistoryEvent {
-  readonly type: 'lost' | 'gained';
-  readonly detectedAt: string;
+  readonly type: "lost" | "gained";
+  readonly detectedAt: number;
   readonly user: SnapshotUser;
 }
 
 export interface AudienceData {
-  /** null while followers have not been scanned (or scan disabled). */
-  readonly followers: readonly UserNode[] | null;
-  readonly followersPercentage: number;
-  readonly followersScanStatus: 'disabled' | 'pending' | 'scanning' | 'done' | 'error';
-  /** Followers you don't follow back. */
+  readonly followersCount: number;
+  /** Follow you, you don't follow them back. */
   readonly fans: readonly UserNode[];
-  /** Accounts that stopped following you since the previous snapshot. */
+  /** Stopped following you since the previous snapshot. */
   readonly lost: readonly UserNode[];
-  /** Accounts that started following you since the previous snapshot. */
+  /** Started following you since the previous snapshot. */
   readonly gained: readonly UserNode[];
-  readonly previousSnapshotAt: string | null;
+  /** null on the very first snapshot. */
+  readonly previousSnapshotAt: number | null;
   readonly history: readonly HistoryEvent[];
 }
-
-export const EMPTY_AUDIENCE: AudienceData = {
-  followers: null,
-  followersPercentage: 0,
-  followersScanStatus: 'pending',
-  fans: [],
-  lost: [],
-  gained: [],
-  previousSnapshotAt: null,
-  history: [],
-};

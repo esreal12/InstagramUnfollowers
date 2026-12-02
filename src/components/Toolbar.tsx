@@ -1,11 +1,12 @@
 import React, { ChangeEvent, useState } from "react";
 import { State } from "../model/state";
-import { assertUnreachable, copyListToClipboard, exportToCSV, exportToJSON, getCurrentPageUnfollowers, getDisplayedUsers } from "../utils/utils";
+import { assertUnreachable, copyListToClipboard, exportToCSV, exportToJSON, getCurrentPageUnfollowers, getUsersForDisplay } from "../utils/utils";
 import { SettingMenu } from "./SettingMenu";
 import { SettingIcon } from "./icons/SettingIcon";
 import { Timings } from "../model/timings";
 import { Logo } from "./icons/Logo";
 import { UserNode } from "../model/user";
+import { Language, t } from "../utils/i18n";
 import { isAudienceTab } from "../model/scanning-tab";
 
 interface ToolBarProps {
@@ -18,6 +19,8 @@ interface ToolBarProps {
   setTimings: (timings: Timings) => void;
   whitelistedUsers: readonly UserNode[];
   onWhitelistUpdate: (users: readonly UserNode[]) => void;
+  lang: Language;
+  onLanguageChange: (lang: Language) => void;
 }
 
 export const Toolbar = ({
@@ -30,17 +33,29 @@ export const Toolbar = ({
   setTimings,
   whitelistedUsers,
   onWhitelistUpdate,
+  lang,
+  onLanguageChange,
 }: ToolBarProps) => {
 
-  const [setingMenu, setSettingMenu] = useState(false);
+  const [settingMenu, setSettingMenu] = useState(false);
+
+  // The Pending Requests module renders its own header, so this Toolbar is not shown in that
+  // state. The early return also narrows `state` so the rest of the component stays type-safe.
+  if (state.status === "cancelling") {
+    return null;
+  }
 
   return (
     <header className="app-header">
+      {state.status === "scanning" && state.results.length === 0 && (
+        <div className="scan-warning-banner" role="status">
+          <span>{t(lang, "scanNoticeBanner")}</span>
+        </div>
+      )}
       {isActiveProcess && (
-        <progress
+        <div
           className="progressbar"
-          value={state.status !== "initial" ? state.percentage : 0}
-          max="100"
+          style={{ '--progress-width': `${state.status !== 'initial' ? state.percentage : 0}%` } as React.CSSProperties}
         />
       )}
       <div className="app-header-content">
@@ -53,7 +68,7 @@ export const Toolbar = ({
             }
             switch (state.status) {
               case "initial":
-                if (confirm("Go back to Instagram?")) {
+                if (confirm(t(lang, "goBackConfirm"))) {
                   location.reload();
                 }
                 break;
@@ -72,122 +87,159 @@ export const Toolbar = ({
             <span>Unfollowers</span>
           </div>
         </div>
-        <button
-          className="copy-list"
-          onClick={() => {
-            switch (state.status) {
-              case "scanning":
-                return copyListToClipboard(
-                  getDisplayedUsers(state),
-                );
-              case "initial":
-              case "unfollowing":
-                return;
-              default:
-                assertUnreachable(state);
-            }
-          }}
-          disabled={state.status === "initial"}
-        >
-          Copy List
-        </button>
-        <button
-          className="copy-list"
-          title="Export to JSON"
-          onClick={() => {
-            if (state.status === "scanning") {
-              exportToJSON(getDisplayedUsers(state));
-            }
-          }}
-          disabled={state.status !== "scanning"}
-        >
-          JSON
-        </button>
-        <button
-          className="copy-list"
-          title="Export to CSV"
-          onClick={() => {
-            if (state.status === "scanning") {
-              exportToCSV(getDisplayedUsers(state), `instagram_${state.currentTab}`);
-            }
-          }}
-          disabled={state.status !== "scanning"}
-        >
-          CSV
-        </button>
-        {
-          state.status === "initial" && <SettingIcon onClickLogo={() => { setSettingMenu(true); }} />
-        }
-        <input
-          type="text"
-          className="search-bar"
-          placeholder="Search..."
-          disabled={state.status === "initial"}
-          value={state.status === "initial" ? "" : state.searchTerm}
-          onChange={e => {
-            switch (state.status) {
-              case "initial":
-                return;
-              case "scanning":
-                return setState({
-                  ...state,
-                  searchTerm: e.currentTarget.value,
-                });
-              case "unfollowing":
-                return setState({
-                  ...state,
-                  searchTerm: e.currentTarget.value,
-                });
-              default:
-                assertUnreachable(state);
-            }
-          }}
-        />
-        {state.status === "scanning" && !isAudienceTab(state.currentTab) && (
-          <label className="toggle-all-label">
-            <input
-              title="Select all on this page"
-              type="checkbox"
-              disabled={state.percentage < 100}
-              checked={
-                (() => {
-                  const displayed = getDisplayedUsers(state);
-                  const pageUsers = getCurrentPageUnfollowers(displayed, state.page, state.filter.sortOrder);
-                  return pageUsers.length > 0 && pageUsers.every(u => state.selectedResults.some(s => s.id === u.id));
-                })()
+        <div className="toolbar-actions">
+          <button
+            className="copy-list"
+            onClick={() => {
+              switch (state.status) {
+                case "scanning":
+                  return copyListToClipboard(
+                    getUsersForDisplay(
+                      state.results,
+                      state.whitelistedResults,
+                      state.currentTab,
+                      state.searchTerm,
+                      state.filter, state.audience,
+                    ),
+                    t(lang, "copiedToClipboard")
+                  );
+                case "initial":
+                case "unfollowing":
+                  return;
+                default:
+                  assertUnreachable(state);
               }
-              className="toggle-all-checkbox"
-              onChange={toggleCurrentePageUsers}
-            />
-            This page
-          </label>
-        )}
-        {state.status === "scanning" && !isAudienceTab(state.currentTab) && (
-          <label className="toggle-all-label">
-            <input
-              title="Select all"
-              type="checkbox"
-              disabled={state.percentage < 100}
-              checked={
-                state.selectedResults.length ===
-                getDisplayedUsers(state).length
+            }}
+            disabled={state.status === "initial"}
+          >
+            {t(lang, "copyList")}
+          </button>
+          <button
+            className="copy-list"
+            title={t(lang, "exportJson")}
+            onClick={() => {
+              if (state.status === "scanning") {
+                exportToJSON(getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter, state.audience));
               }
-              className="toggle-all-checkbox"
-              onChange={toggleAllUsers}
-            />
-            Select all
-          </label>
-        )}
+            }}
+            disabled={state.status !== "scanning"}
+          >
+            JSON
+          </button>
+          <button
+            className="copy-list"
+            title={t(lang, "exportCsv")}
+            onClick={() => {
+              if (state.status === "scanning") {
+                exportToCSV(getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter, state.audience));
+              }
+            }}
+            disabled={state.status !== "scanning"}
+          >
+            CSV
+          </button>
+          <button
+            className="copy-list"
+            type="button"
+            title={t(lang, lang === "en" ? "switchToSpanish" : lang === "es" ? "switchToTurkish" : "switchToEnglish")}
+            onClick={() => onLanguageChange(lang === "en" ? "es" : lang === "es" ? "tr" : "en")}
+            style={{ fontWeight: "bold" }}
+          >
+            🌐 {lang.toUpperCase()}
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            title={t(lang, "settings")}
+            onClick={() => { setSettingMenu(true); }}
+          >
+            <SettingIcon />
+          </button>
+        </div>
+        <div className="toolbar-search">
+          <input
+            type="text"
+            className="search-bar"
+            placeholder={t(lang, "searchPlaceholder")}
+            disabled={state.status === "initial"}
+            value={state.status === "initial" ? "" : state.searchTerm}
+            onChange={e => {
+              switch (state.status) {
+                case "initial":
+                  return;
+                case "scanning":
+                  return setState({
+                    ...state,
+                    searchTerm: e.currentTarget.value,
+                  });
+                case "unfollowing":
+                  return setState({
+                    ...state,
+                    searchTerm: e.currentTarget.value,
+                  });
+                default:
+                  assertUnreachable(state);
+              }
+            }}
+          />
+          {state.status === "scanning" && !isAudienceTab(state.currentTab) && (
+            <label className="select-toggle">
+              <input
+                title={t(lang, "selectPage")}
+                type="checkbox"
+                // Avoid allowing selection only while the scan is actively fetching
+                disabled={Boolean(state.isScanningActive)}
+                checked={
+                  (() => {
+                    const displayed = getUsersForDisplay(state.results, state.whitelistedResults, state.currentTab, state.searchTerm, state.filter, state.audience);
+                    const pageUsers = getCurrentPageUnfollowers(displayed, state.page);
+                    return pageUsers.length > 0 && pageUsers.every(u => state.selectedResults.some(s => s.id === u.id));
+                  })()
+                }
+                className="toggle-all-checkbox"
+                onChange={toggleCurrentePageUsers}
+              />
+              {t(lang, "selectPage")}
+            </label>
+          )}
+          {state.status === "scanning" && !isAudienceTab(state.currentTab) && (
+            <label className="select-toggle">
+              <input
+                title={t(lang, "selectAll")}
+                type="checkbox"
+                // Avoid allowing selection only while the scan is actively fetching
+                disabled={Boolean(state.isScanningActive)}
+                checked={
+                  (() => {
+                    const displayed = getUsersForDisplay(
+                      state.results,
+                      state.whitelistedResults,
+                      state.currentTab,
+                      state.searchTerm,
+                      state.filter, state.audience,
+                    );
+                    return displayed.length > 0 && displayed.every(u => state.selectedResults.some(s => s.id === u.id));
+                  })()
+                }
+                className="toggle-all-checkbox"
+                onChange={toggleAllUsers}
+              />
+              {t(lang, "selectAll")}
+            </label>
+          )}
+        </div>
       </div>
-      {(setingMenu) &&
+      {settingMenu && (
         <SettingMenu
           setSettingState={setSettingMenu}
           currentTimings={currentTimings}
           setTimings={setTimings}
           whitelistedUsers={whitelistedUsers}
           onWhitelistUpdate={onWhitelistUpdate}
-        ></SettingMenu>
-      }
+          lang={lang}
+          onLanguageChange={onLanguageChange}
+        />
+      )}
 
     </header>
   );

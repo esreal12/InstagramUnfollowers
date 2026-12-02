@@ -1,19 +1,21 @@
 import React from "react";
+import { DEFAULT_DAILY_UNFOLLOW_LIMIT } from "../constants/constants";
+import { loadTimings } from "../utils/whitelist-manager";
 import { getUnfollowLogForDisplay } from "../utils/utils";
 import { State } from "../model/state";
-import { DEFAULT_SCANNING_FILTER } from "../model/scanning-filter";
+import { Language, t } from "../utils/i18n";
 
 interface UnfollowingProps {
   state: State;
   handleUnfollowFilter: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  setState: (state: State) => void;
+  lang: Language;
 }
 
 export const Unfollowing = (
   {
     state,
     handleUnfollowFilter,
-    setState,
+    lang,
   }: UnfollowingProps) => {
 
   if (state.status !== "unfollowing") {
@@ -21,10 +23,14 @@ export const Unfollowing = (
   }
 
   return (
-    <section className="flex">
+    <section className="workspace-layout">
       <aside className="app-sidebar">
+        <div className="panel-heading">
+          <span>{t(lang, "unfollowQueue")}</span>
+          <strong>{state.percentage}%</strong>
+        </div>
         <menu className="flex column grow m-clear p-clear">
-          <p>Filter</p>
+          <p>{t(lang, "filters")}</p>
           <label className="badge m-small">
             <input
               type="checkbox"
@@ -32,7 +38,7 @@ export const Unfollowing = (
               checked={state.filter.showSucceeded}
               onChange={handleUnfollowFilter}
             />
-            &nbsp;Succeeded
+            &nbsp;{t(lang, "succeeded")}
           </label>
           <label className="badge m-small">
             <input
@@ -41,62 +47,34 @@ export const Unfollowing = (
               checked={state.filter.showFailed}
               onChange={handleUnfollowFilter}
             />
-            &nbsp;Failed
+            &nbsp;{t(lang, "failed")}
           </label>
         </menu>
       </aside>
       <article className="unfollow-log-container">
-        {(() => {
-          const skipped = state.unfollowLog.find(e => e.skippedReason !== undefined);
-          return skipped === undefined ? null : (
-            <div className="p-medium clr-red fs-large">{skipped.skippedReason}</div>
-          );
-        })()}
+        {state.aborted && (
+          <div className="fs-large p-medium clr-red" role="alert">
+            {state.aborted === "dailyLimit"
+              ? t(lang, "dailyLimitReached", loadTimings()?.dailyUnfollowLimit ?? DEFAULT_DAILY_UNFOLLOW_LIMIT)
+              : t(lang, state.aborted === "sessionMissing" ? "sessionTokenMissing" : "actionBlockedWarning")}
+          </div>
+        )}
         {state.unfollowLog.length === state.selectedResults.length && (
           <>
             <hr />
-            <div className="fs-large p-medium clr-green">All DONE!</div>
-            <button
-              className="button-secondary"
-              style={{ margin: '0.5rem 1rem' }}
-              onClick={() => {
-                const successfulIds = new Set(
-                  state.unfollowLog
-                    .filter(e => e.unfollowedSuccessfully)
-                    .map(e => e.user.id)
-                );
-                setState({
-                  status: 'scanning',
-                  page: 1,
-                  searchTerm: '',
-                  currentTab: 'non_whitelisted',
-                  percentage: 100,
-                  results: state.results.filter(u => !successfulIds.has(u.id)),
-                  whitelistedResults: state.whitelistedResults,
-                  selectedResults: [],
-                  filter: DEFAULT_SCANNING_FILTER,
-                  audience: state.audience,
-                });
-              }}
-            >
-              Back to Results
-            </button>
+            <div className="fs-large p-medium clr-green">{t(lang, "allDone")}</div>
             <hr />
           </>
         )}
         {getUnfollowLogForDisplay(state.unfollowLog, state.searchTerm, state.filter).map(
           (entry, index) =>
-            entry.skippedReason !== undefined ? (
-              <div className="p-medium clr-red" key={entry.user.id}>
-                Skipped {entry.user.username} [{index + 1}/{state.selectedResults.length}]
-              </div>
-            ) : entry.unfollowedSuccessfully ? (
+            entry.unfollowedSuccessfully ? (
               <div className="p-medium" key={entry.user.id}>
-                Unfollowed
+                {t(lang, "unfollowed")}
                 <a
                   className="clr-inherit"
                   target="_blank"
-                  href={`../${entry.user.username}`}
+                  href={`/${entry.user.username}`}
                   rel="noreferrer"
                 >
                   &nbsp;{entry.user.username}
@@ -107,7 +85,7 @@ export const Unfollowing = (
               </div>
             ) : (
               <div className="p-medium clr-red" key={entry.user.id}>
-                Failed to unfollow {entry.user.username} [{index + 1}/
+                {t(lang, "failedToUnfollow")} {entry.user.username} [{index + 1}/
                 {state.selectedResults.length}]
               </div>
             ),

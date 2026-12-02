@@ -1,17 +1,11 @@
 import React, { useState } from "react";
+import { DEFAULT_DAILY_UNFOLLOW_LIMIT } from "../constants/constants";
+import { getUnfollowsInLast24h } from "../utils/audience";
 import { Timings } from "../model/timings";
 import { UserNode } from "../model/user";
 import { WhitelistManager } from "./WhitelistManager";
-import { getUnfollowsInLast24h, loadScanFollowers, saveScanFollowers } from "../utils/storage";
-
-/** Conservative preset: slower pacing and a low daily cap to avoid action blocks. */
-const SAFE_PRESET: Timings = {
-  timeBetweenSearchCycles: 2000,
-  timeToWaitAfterFiveSearchCycles: 20000,
-  timeBetweenUnfollows: 30000,
-  timeToWaitAfterFiveUnfollows: 300000,
-  dailyUnfollowLimit: 50,
-};
+import { DEFAULT_USERS_PER_SEARCH_CYCLE } from "../constants/constants";
+import { Language, t } from "../utils/i18n";
 
 interface SettingMenuProps {
   setSettingState: (state: boolean) => void;
@@ -19,6 +13,8 @@ interface SettingMenuProps {
   setTimings: (timings: Timings) => void;
   whitelistedUsers: readonly UserNode[];
   onWhitelistUpdate: (users: readonly UserNode[]) => void;
+  lang: Language;
+  onLanguageChange: (lang: Language) => void;
 }
 
 export const SettingMenu = ({
@@ -27,22 +23,16 @@ export const SettingMenu = ({
   setTimings,
   whitelistedUsers,
   onWhitelistUpdate,
+  lang,
+  onLanguageChange,
 }: SettingMenuProps) => {
   const [timeBetweenSearchCycles, setTimeBetweenSearchCycles] = useState(currentTimings.timeBetweenSearchCycles);
   const [timeToWaitAfterFiveSearchCycles, setTimeToWaitAfterFiveSearchCycles] = useState(currentTimings.timeToWaitAfterFiveSearchCycles);
   const [timeBetweenUnfollows, setTimeBetweenUnfollows] = useState(currentTimings.timeBetweenUnfollows);
   const [timeToWaitAfterFiveUnfollows, setTimeToWaitAfterFiveUnfollows] = useState(currentTimings.timeToWaitAfterFiveUnfollows);
-  const [dailyUnfollowLimit, setDailyUnfollowLimit] = useState(currentTimings.dailyUnfollowLimit);
-  const [scanFollowers, setScanFollowers] = useState(loadScanFollowers());
-  const unfollowsToday = getUnfollowsInLast24h();
-
-  const applySafePreset = () => {
-    setTimeBetweenSearchCycles(SAFE_PRESET.timeBetweenSearchCycles);
-    setTimeToWaitAfterFiveSearchCycles(SAFE_PRESET.timeToWaitAfterFiveSearchCycles);
-    setTimeBetweenUnfollows(SAFE_PRESET.timeBetweenUnfollows);
-    setTimeToWaitAfterFiveUnfollows(SAFE_PRESET.timeToWaitAfterFiveUnfollows);
-    setDailyUnfollowLimit(SAFE_PRESET.dailyUnfollowLimit);
-  };
+  const [usersPerSearchCycle, setUsersPerSearchCycle] = useState(currentTimings.usersPerSearchCycle ?? DEFAULT_USERS_PER_SEARCH_CYCLE);
+  const [dailyUnfollowLimit, setDailyUnfollowLimit] = useState(currentTimings.dailyUnfollowLimit ?? DEFAULT_DAILY_UNFOLLOW_LIMIT);
+  const unfollowsInLast24h = getUnfollowsInLast24h();
 
   const handleSave = (event: any) => {
     event.preventDefault();
@@ -51,16 +41,14 @@ export const SettingMenu = ({
       timeToWaitAfterFiveSearchCycles,
       timeBetweenUnfollows,
       timeToWaitAfterFiveUnfollows,
-      dailyUnfollowLimit,
+      usersPerSearchCycle,
+      dailyUnfollowLimit: Math.max(1, dailyUnfollowLimit),
     });
-    saveScanFollowers(scanFollowers);
     setSettingState(false);
   };
 
-  // @ts-ignore
-  const handleInputChange = (event: any, setter: (value: number) => void) => {
-
-    const value = Number(event?.target?.value);
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>, setter: (value: number) => void) => {
+    const value = Math.max(0, Number(event.currentTarget.value));
     setter(value);
   };
 
@@ -71,12 +59,31 @@ export const SettingMenu = ({
           {/* Settings Module */}
           <div className="settings-module">
             <div className="module-header">
-              <h3>Settings</h3>
+              <h3>{t(lang, "settingsTitle")}</h3>
             </div>
 
             <div className="settings-content">
               <div className="row">
-                <label className="minimun-width">Default time between search cycles</label>
+                <label className="minimun-width">{t(lang, "language")}</label>
+                <select
+                  style={{
+                    background: "rgba(255, 255, 255, 0.1)",
+                    color: "#fff",
+                    border: "1px solid rgba(255, 255, 255, 0.2)",
+                    borderRadius: "4px",
+                    padding: "4px 8px",
+                  }}
+                  value={lang}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onLanguageChange(e.currentTarget.value as Language)}
+                >
+                  <option value="en" style={{ background: "#222" }}>English (EN)</option>
+                  <option value="es" style={{ background: "#222" }}>Español (ES)</option>
+                  <option value="tr" style={{ background: "#222" }}>Türkçe (TR)</option>
+                </select>
+              </div>
+
+              <div className="row">
+                <label className="minimun-width">{t(lang, "timeBetweenSearchCycles")}</label>
                 <input
                   type="number"
                   id="searchCycles"
@@ -90,7 +97,7 @@ export const SettingMenu = ({
               </div>
 
               <div className="row">
-                <label className="minimun-width">Default time to wait after five search cycles</label>
+                <label className="minimun-width">{t(lang, "timeToWaitAfterFiveCycles")}</label>
                 <input
                   type="number"
                   id="fiveSearchCycles"
@@ -104,7 +111,7 @@ export const SettingMenu = ({
               </div>
 
               <div className="row">
-                <label className="minimun-width">Default time between unfollows</label>
+                <label className="minimun-width">{t(lang, "timeBetweenUnfollows")}</label>
                 <input
                   type="number"
                   id="timeBetweenUnfollow"
@@ -118,7 +125,7 @@ export const SettingMenu = ({
               </div>
 
               <div className="row">
-                <label className="minimun-width">Default time to wait after five unfollows</label>
+                <label className="minimun-width">{t(lang, "timeToWaitAfterFiveUnfollows")}</label>
                 <input
                   type="number"
                   id="timeAfterFiveUnfollows"
@@ -132,7 +139,21 @@ export const SettingMenu = ({
               </div>
 
               <div className="row">
-                <label className="minimun-width">Max unfollows per 24 hours</label>
+                <label className="minimun-width">{t(lang, "usersPerSearchCycle")}</label>
+                <input
+                  type="number"
+                  id="usersPerSearchCycle"
+                  name="usersPerSearchCycle"
+                  min={1}
+                  max={200}
+                  value={usersPerSearchCycle}
+                  onChange={(e) => handleInputChange(e, setUsersPerSearchCycle)}
+                />
+                <label className="margin-between-input-and-label">(users)</label>
+              </div>
+
+              <div className="row">
+                <label className="minimun-width">{t(lang, "dailyUnfollowLimit")}</label>
                 <input
                   type="number"
                   id="dailyUnfollowLimit"
@@ -142,27 +163,12 @@ export const SettingMenu = ({
                   value={dailyUnfollowLimit}
                   onChange={(e) => handleInputChange(e, setDailyUnfollowLimit)}
                 />
-                <label className="margin-between-input-and-label">({unfollowsToday} used)</label>
-              </div>
-
-              <div className="row">
-                <label className="minimun-width">
-                  <input
-                    type="checkbox"
-                    checked={scanFollowers}
-                    onChange={(e) => setScanFollowers(e.currentTarget.checked)}
-                  />
-                  &nbsp;Also scan my followers (fans + unfollow history)
-                </label>
-              </div>
-
-              <div className="row">
-                <button className="btn" type="button" onClick={applySafePreset}>Apply safe mode preset</button>
+                <label className="margin-between-input-and-label">{t(lang, "dailyUnfollowsUsed", unfollowsInLast24h)}</label>
               </div>
 
               <div className="warning-container">
-                <h3 className="warning"><b>WARNING:</b> Modifying these settings can lead to your account being banned.</h3>
-                <h3 className="warning">USE IT AT YOUR OWN RISK!!!!</h3>
+                <h3 className="warning"><b>{t(lang, "warningPrefix")}</b> {t(lang, "settingsWarning1")}</h3>
+                <h3 className="warning">{t(lang, "settingsWarning2")}</h3>
               </div>
             </div>
           </div>
@@ -175,13 +181,18 @@ export const SettingMenu = ({
             <WhitelistManager
               whitelistedUsers={whitelistedUsers}
               onWhitelistUpdate={onWhitelistUpdate}
+              lang={lang}
             />
           </div>
 
           {/* Action Buttons */}
           <div className="btn-container">
-            <button className="btn" type="button" onClick={() => setSettingState(false)}>Cancel</button>
-            <button className="btn" type="submit">Save</button>
+            <button className="btn" type="button" onClick={() => setSettingState(false)}>
+              {t(lang, "cancel")}
+            </button>
+            <button className="btn" type="submit">
+              {t(lang, "save")}
+            </button>
           </div>
         </div>
       </div>

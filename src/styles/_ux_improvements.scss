@@ -36,7 +36,7 @@
 /* Profile Preview Hover */
 .avatar-container {
   position: relative;
-  
+
   &::after {
     content: '';
     position: absolute;
@@ -53,34 +53,6 @@
     box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.2);
   }
 
-  /* Large Preview Tooltip */
-  .avatar-preview {
-    visibility: hidden;
-    position: absolute;
-    left: 60px;
-    top: -50px;
-    z-index: 1000;
-    opacity: 0;
-    transform: scale(0.8);
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    pointer-events: none;
-    
-    img {
-      width: 150px;
-      height: 150px;
-      border-radius: 12px;
-      border: 3px solid #fff;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      background: #262626;
-    }
-  }
-
-  &:hover .avatar-preview {
-    visibility: visible;
-    opacity: 1;
-    transform: scale(1);
-    top: -60px;
-  }
 }
 
 .iu .copy-list[title] {
@@ -88,40 +60,150 @@
   margin-left: 5px;
 }
 
-// Fork additions: keywords filter & audience tabs
+/* Scan warning banner */
 .iu {
+  --header-height: 4.5rem;
+
+  &.has-scan-warning {
+    --header-height: calc(4.5rem + 28px);
+
+    .app-header {
+      height: auto !important;
+      min-height: var(--header-height) !important;
+    }
+
+    .progressbar {
+      top: 28px !important;
+    }
+
+    .app-sidebar {
+      padding-top: calc(var(--header-height) + 1rem) !important;
+    }
+
+    .results-container,
+    .unfollow-log-container {
+      padding-top: var(--header-height) !important;
+    }
+
+    .tabs-container {
+      top: var(--header-height) !important;
+    }
+  }
+
+  .app-header {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .app-header-content {
+    height: 4.5rem;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .scan-warning-banner {
+    width: 100%;
+    min-height: 32px;
+    background: rgba(245, 158, 11, 0.15);
+    border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24;
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    letter-spacing: 0.01em;
+    padding: 4px 1rem;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    text-align: center;
+    line-height: 1.2;
+
+    &.scan-incomplete-banner {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+    }
+  }
+
+  .unfollow:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: grayscale(0.6);
+  }
+}
+
+
+// Fork additions (esreal12): keywords filter & audience tabs
+.iu .app-sidebar {
+  .sidebar-keywords,
+  .audience-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0.5rem 0;
+    font-size: 0.8rem;
+
+    p {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: var(--muted, rgba(255, 255, 255, 0.4));
+    }
+  }
+
   .keyword-input {
     width: 100%;
     padding: 0.4rem 0.5rem;
-    margin: 0.25rem 0;
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.2);
     background: transparent;
     color: inherit;
+    font-size: 0.8rem;
     box-sizing: border-box;
   }
 
-  .audience-panel {
+  .keyword-mode {
     display: flex;
-    flex-direction: column;
     gap: 0.4rem;
 
-    p {
-      margin: 0;
+    .badge {
+      flex: 1;
+      font-size: 0.8rem;
+      padding: 0.35rem 0.5rem;
     }
   }
 
-  .audience-badge {
-    white-space: nowrap;
-    font-size: 0.75rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    opacity: 0.85;
+  .audience-note {
+    font-size: 0.72rem;
+    opacity: 0.75;
+  }
+
+  .audience-panel button {
+    font-size: 0.78rem;
   }
 }
 
+.iu .audience-badge {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  opacity: 0.85;
+}
+
 // Five tabs need a smaller font than the original two.
-.iu .tabs-container .tab {
-  font-size: 1rem !important;
+.iu .tabs-container {
+  flex-wrap: wrap;
+
+  .tab {
+    font-size: 1rem !important;
+  }
 }
